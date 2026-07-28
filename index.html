@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Morpion En Ligne - PeerJS</title>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            background-color: #f0f2f5;
+            margin-top: 30px;
+        }
+
+        .card {
+            background: white;
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 350px;
+            width: 100%;
+        }
+
+        .id-box {
+            background: #e9ecef;
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-family: monospace;
+            font-weight: bold;
+            color: #d9534f;
+        }
+
+        .inputs {
+            margin: 15px 0;
+        }
+
+        input {
+            padding: 8px;
+            width: 60%;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        button {
+            padding: 8px 12px;
+            background-color: #28a745;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+
+        button:hover {
+            background-color: #218838;
+        }
+
+        #status {
+            font-size: 1.1em;
+            font-weight: bold;
+            margin: 15px 0;
+            min-height: 25px;
+            color: #333;
+        }
+
+        .board {
+            display: grid;
+            grid-template-columns: repeat(3, 90px);
+            grid-template-rows: repeat(3, 90px);
+            gap: 5px;
+            margin: 15px auto;
+        }
+
+        .cell {
+            background-color: #fafafa;
+            border: 2px solid #333;
+            border-radius: 8px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-size: 2.5em;
+            font-weight: bold;
+            cursor: pointer;
+        }
+
+        .cell:hover {
+            background-color: #e2e2e2;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <h2>Morpion En Ligne 🌐</h2>
+
+        <p>Ton ID : <span id="my-id" class="id-box">Génération...</span></p>
+
+        <div class="inputs">
+            <input type="text" id="peer-id-input" placeholder="Coller l'ID de l'ami">
+            <button onclick="connectToPeer()">Rejoindre</button>
+        </div>
+
+        <div id="status">En attente de connexion...</div>
+
+        <div class="board" id="board">
+            <div class="cell" data-index="0"></div>
+            <div class="cell" data-index="1"></div>
+            <div class="cell" data-index="2"></div>
+            <div class="cell" data-index="3"></div>
+            <div class="cell" data-index="4"></div>
+            <div class="cell" data-index="5"></div>
+            <div class="cell" data-index="6"></div>
+            <div class="cell" data-index="7"></div>
+            <div class="cell" data-index="8"></div>
+        </div>
+    </div>
+
+    <script>
+        const peer = new Peer();
+        let conn = null;
+        let mySymbol = null; 
+        let currentPlayer = "X";
+        let board = ["", "", "", "", "", "", "", "", ""];
+        let gameActive = false;
+
+        const cells = document.querySelectorAll('.cell');
+        const statusText = document.getElementById('status');
+        const myIdSpan = document.getElementById('my-id');
+
+        // Générer un ID unique à l'ouverture
+        peer.on('open', (id) => {
+            myIdSpan.textContent = id;
+        });
+
+        // Quelqu'un se connecte à nous (On devient X)
+        peer.on('connection', (c) => {
+            conn = c;
+            mySymbol = "X";
+            statusText.textContent = "Adversaire connecté ! Tu es X (À toi de jouer)";
+            gameActive = true;
+            setupConnection();
+        });
+
+        // Se connecter à un autre joueur (On devient O)
+        function connectToPeer() {
+            const targetId = document.getElementById('peer-id-input').value.trim();
+            if (!targetId) return;
+            
+            conn = peer.connect(targetId);
+            mySymbol = "O";
+            statusText.textContent = "Connexion en cours...";
+            setupConnection();
+        }
+
+        // Écouter les coups envoyés par l'autre joueur
+        function setupConnection() {
+            conn.on('open', () => {
+                if (mySymbol === "O") {
+                    statusText.textContent = "Connecté ! Tu es O (Attends le coup de X)";
+                    gameActive = true;
+                }
+            });
+
+            conn.on('data', (data) => {
+                if (data.type === 'move') {
+                    applyMove(data.index, data.player);
+                }
+            });
+
+            conn.on('close', () => {
+                statusText.textContent = "L'autre joueur a quitté la partie.";
+                gameActive = false;
+            });
+        }
+
+        // Action quand on clique sur une case
+        cells.forEach(cell => {
+            cell.addEventListener('click', (e) => {
+                const index = parseInt(e.target.getAttribute('data-index'));
+
+                if (!gameActive || board[index] !== "" || currentPlayer !== mySymbol) {
+                    return;
+                }
+
+                // Jouer son coup
+                applyMove(index, mySymbol);
+
+                // Envoyer le coup à l'adversaire
+                if (conn) {
+                    conn.send({ type: 'move', index: index, player: mySymbol });
+                }
+            });
+        });
+
+        function applyMove(index, player) {
+            board[index] = player;
+            cells[index].textContent = player;
+            cells[index].style.color = player === "X" ? "#d9534f" : "#0275d8";
+
+            if (checkWin(player)) {
+                statusText.textContent = player === mySymbol ? "🎉 Tu as gagné !" : "❌ Tu as perdu !";
+                gameActive = false;
+                return;
+            }
+
+            if (!board.includes("")) {
+                statusText.textContent = "🤝 Match nul !";
+                gameActive = false;
+                return;
+            }
+
+            currentPlayer = currentPlayer === "X" ? "O" : "X";
+            if (gameActive) {
+                statusText.textContent = currentPlayer === mySymbol ? "À TON tour !" : `Au tour de l'adversaire (${currentPlayer})...`;
+            }
+        }
+
+        const winningConditions = [
+            [0, 1, 2], [3, 4, 5], [6, 7, 8],
+            [0, 3, 6], [1, 4, 7], [2, 5, 8],
+            [0, 4, 8], [2, 4, 6]
+        ];
+
+        function checkWin(player) {
+            return winningConditions.some(condition => {
+                return condition.every(index => board[index] === player);
+            });
+        }
+    </script>
+</body>
+</html>
