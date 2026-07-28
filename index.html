@@ -3,54 +3,56 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monde 3D Multijoueur</title>
+    <title>Monde 3D Pixel Art Multijoueur</title>
     <style>
         body { 
             margin: 0; 
             overflow: hidden; 
-            font-family: Arial, sans-serif; 
+            font-family: 'Courier New', Courier, monospace; 
+            background-color: #111;
         }
         #ui {
             position: absolute;
             top: 15px;
             left: 15px;
-            background: rgba(255, 255, 255, 0.9);
+            background: rgba(0, 0, 0, 0.85);
+            color: #00ffcc;
             padding: 15px;
-            border-radius: 10px;
-            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            border: 2px solid #00ffcc;
+            border-radius: 6px;
             z-index: 10;
-            max-width: 300px;
+            max-width: 320px;
+            box-shadow: 0 0 12px rgba(0, 255, 204, 0.4);
         }
         input, button { 
-            padding: 8px 10px; 
-            margin: 4px 0; 
-            border-radius: 5px; 
-            border: 1px solid #ccc; 
+            padding: 8px; 
+            margin: 5px 0; 
+            border-radius: 4px; 
+            border: 1px solid #00ffcc; 
             width: 100%;
             box-sizing: border-box;
+            background: #181818;
+            color: #fff;
+            font-family: inherit;
         }
         button { 
-            background: #28a745; 
-            color: white; 
-            border: none; 
+            background: #008855; 
             cursor: pointer; 
             font-weight: bold; 
         }
         button:hover { 
-            background: #218838; 
+            background: #00aa66; 
         }
         .id-text { 
-            font-family: monospace; 
             font-weight: bold; 
-            color: #d9534f; 
-            background: #eee;
+            color: #ffcc00; 
+            background: #222;
             padding: 2px 6px;
-            border-radius: 4px;
         }
-        .controls-info {
+        .controls {
+            font-size: 0.8em;
+            color: #aaa;
             margin-top: 10px;
-            font-size: 0.85em;
-            color: #555;
             line-height: 1.4;
         }
     </style>
@@ -61,128 +63,163 @@
 <body>
 
     <div id="ui">
-        <h3 style="margin-top:0;">Monde 3D Partagé 🏠</h3>
-        <p>Ton ID : <span id="my-id" class="id-text">Génération...</span></p>
+        <h3 style="margin-top:0; text-align:center;">👾 Pixel World 3D</h3>
+        <p>Ton ID : <span id="my-id" class="id-text">...</span></p>
         
-        <div>
-            <input type="text" id="peer-id" placeholder="Coller l'ID de ton ami">
-            <button onclick="connectToPeer()">Rejoindre son monde</button>
-        </div>
+        <input type="text" id="peer-id" placeholder="ID de l'autre joueur">
+        <button onclick="connectToPeer()">Rejoindre</button>
 
-        <p id="status" style="font-weight: bold;">Statut : Seul dans le monde</p>
+        <p id="status" style="color: #ffaa00;">Mode : Solo</p>
 
-        <div class="controls-info">
-            🎮 <b>Commandes :</b><br>
-            • <b>Clic gauche + glisser :</b> Déplacer la caméra<br>
-            • <b>Molette :</b> Zoomer / Dézoomer<br>
-            • <b>Clic droit sur le sol :</b> Poser une maison
+        <div class="controls">
+            🖱️ <b>Clic droit sur la grille :</b> Poser un bâtiment pixel<br>
+            🔄 <b>Clic gauche + glisser :</b> Tourner la caméra<br>
+            🔍 <b>Molette :</b> Zoomer
         </div>
     </div>
 
     <script>
-        // --- 1. CONFIGURATION DU MONDE 3D ---
+        // --- 1. GÉNÉRATION DES TEXTURES EN PIXEL ART (16x16) ---
+        function createPixelTexture(type) {
+            const canvas = document.createElement('canvas');
+            canvas.width = 16;
+            canvas.height = 16;
+            const ctx = canvas.getContext('2d');
+
+            if (type === 'grass') {
+                // Fond vert herbe
+                ctx.fillStyle = '#4a8505';
+                ctx.fillRect(0, 0, 16, 16);
+                // Pixels de variation d'herbe
+                const colors = ['#3a6603', '#5ca307', '#2d5002', '#6cb80a'];
+                for (let i = 0; i < 45; i++) {
+                    ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
+                    ctx.fillRect(Math.floor(Math.random() * 16), Math.floor(Math.random() * 16), 1, 1);
+                }
+            } else if (type === 'wall') {
+                // Texture Brique
+                ctx.fillStyle = '#b23b23';
+                ctx.fillRect(0, 0, 16, 16);
+                ctx.fillStyle = '#6e1d1d';
+                // Joints de briques
+                for (let y = 0; y < 16; y += 4) ctx.fillRect(0, y, 16, 1);
+                ctx.fillRect(8, 0, 1, 4);
+                ctx.fillRect(0, 4, 1, 4);
+                ctx.fillRect(8, 8, 1, 4);
+                ctx.fillRect(4, 12, 1, 4);
+            } else if (type === 'roof') {
+                // Texture Toit Pixel
+                ctx.fillStyle = '#334155';
+                ctx.fillRect(0, 0, 16, 16);
+                ctx.fillStyle = '#1e293b';
+                for (let y = 0; y < 16; y += 2) ctx.fillRect(0, y, 16, 1);
+            }
+
+            const texture = new THREE.CanvasTexture(canvas);
+            // Empêche le lissage flou pour garder des pixels nets
+            texture.magFilter = THREE.NearestFilter;
+            texture.minFilter = THREE.NearestFilter;
+            return texture;
+        }
+
+        // Création des textures
+        const grassTexture = createPixelTexture('grass');
+        grassTexture.wrapS = THREE.RepeatWrapping;
+        grassTexture.wrapT = THREE.RepeatWrapping;
+        grassTexture.repeat.set(20, 20); // Répéter la texture pixel sur la grille
+
+        const wallTexture = createPixelTexture('wall');
+        const roofTexture = createPixelTexture('roof');
+
+        // --- 2. INITIALISATION DE LA SCÈNE 3D ---
         const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x87ceeb); // Ciel bleu
+        scene.background = new THREE.Color(0x111625);
 
-        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.set(0, 15, 20);
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
+        camera.position.set(15, 20, 25);
 
-        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        const renderer = new THREE.WebGLRenderer({ antialias: false }); // Antialias désactivé pour le style pixel
         renderer.setSize(window.innerWidth, window.innerHeight);
-        renderer.shadowMap.enabled = true;
         document.body.appendChild(renderer.domElement);
 
-        // Contrôles de la caméra (rotation/zoom)
         const controls = new THREE.OrbitControls(camera, renderer.domElement);
         controls.target.set(0, 0, 0);
 
-        // Lumière du soleil et lumière ambiante
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.6);
+        // Lumières
+        const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
         scene.add(ambientLight);
 
-        const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
-        sunLight.position.set(20, 40, 20);
-        sunLight.castShadow = true;
-        scene.add(sunLight);
+        const dirLight = new THREE.DirectionalLight(0xffffff, 0.4);
+        dirLight.position.set(20, 40, 20);
+        scene.add(dirLight);
 
-        // Le sol (Herbe)
-        const floorGeo = new THREE.PlaneGeometry(50, 50);
-        const floorMat = new THREE.MeshLambertMaterial({ color: 0x4caf50 });
+        // Sol avec texture pixel d'herbe
+        const floorGeo = new THREE.PlaneGeometry(40, 40);
+        const floorMat = new THREE.MeshLambertMaterial({ map: grassTexture });
         const floor = new THREE.Mesh(floorGeo, floorMat);
         floor.rotation.x = -Math.PI / 2;
-        floor.receiveShadow = true;
         scene.add(floor);
 
-        // Grille pour caler les maisons proprement
-        const gridHelper = new THREE.GridHelper(50, 25, 0x222222, 0x444444);
-        gridHelper.position.y = 0.01;
-        scene.add(gridHelper);
+        // Grille fluo style rétro
+        const grid = new THREE.GridHelper(40, 20, 0x00ffcc, 0x114433);
+        grid.position.y = 0.01;
+        scene.add(grid);
 
-        // --- 2. CRÉATION DES MAISONS ---
-        function createHouseMesh(colorHex) {
-            const houseGroup = new THREE.Group();
+        // --- 3. CONSTRUCTIONS PIXEL ART ---
+        function createPixelHouse() {
+            const group = new THREE.Group();
 
-            // Corps de la maison
-            const bodyGeo = new THREE.BoxGeometry(1.8, 1.5, 1.8);
-            const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
+            // Corps du bâtiment en brique pixel
+            const bodyGeo = new THREE.BoxGeometry(1.8, 1.8, 1.8);
+            const bodyMat = new THREE.MeshLambertMaterial({ map: wallTexture });
             const body = new THREE.Mesh(bodyGeo, bodyMat);
-            body.position.y = 0.75;
-            body.castShadow = true;
-            body.receiveShadow = true;
-            houseGroup.add(body);
+            body.position.y = 0.9;
+            group.add(body);
 
-            // Toit
+            // Toit en tuiles pixel
             const roofGeo = new THREE.ConeGeometry(1.5, 1.2, 4);
-            const roofMat = new THREE.MeshLambertMaterial({ color: 0x8b0000 });
+            const roofMat = new THREE.MeshLambertMaterial({ map: roofTexture });
             const roof = new THREE.Mesh(roofGeo, roofMat);
-            roof.position.y = 2.1;
+            roof.position.y = 2.4;
             roof.rotation.y = Math.PI / 4;
-            roof.castShadow = true;
-            houseGroup.add(roof);
+            group.add(roof);
 
-            return houseGroup;
+            return group;
         }
 
-        function placeHouse(x, z, colorHex) {
-            const house = createHouseMesh(colorHex);
-            // Caler la maison au centre de la case
+        function placeHouse(x, z) {
+            const house = createPixelHouse();
             house.position.x = Math.floor(x) + 0.5;
             house.position.z = Math.floor(z) + 0.5;
             scene.add(house);
         }
 
-        // --- 3. DÉTECTION DU CLIC POUR CONSTRUIRE ---
+        // --- 4. INTERACTION AU CLIC ---
         const raycaster = new THREE.Raycaster();
         const mouse = new THREE.Vector2();
-        const myColor = Math.random() * 0xffffff; // Couleur de maison aléatoire pour chaque joueur
 
-        // Empêcher le menu du clic droit d'apparaître
         window.addEventListener('contextmenu', (e) => e.preventDefault());
 
-        window.addEventListener('pointerdown', (event) => {
-            // Uniquement si c'est un clic droit (bouton 2)
-            if (event.button !== 2) return;
+        window.addEventListener('pointerdown', (e) => {
+            if (e.button !== 2) return; // Uniquement au clic droit
 
-            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
 
             raycaster.setFromCamera(mouse, camera);
             const intersects = raycaster.intersectObject(floor);
 
             if (intersects.length > 0) {
-                const point = intersects[0].point;
-                
-                // 1. Poser la maison dans son propre monde
-                placeHouse(point.x, point.z, myColor);
+                const pt = intersects[0].point;
+                placeHouse(pt.x, pt.z);
 
-                // 2. Envoyer la position à l'autre joueur en réseau
                 if (conn && conn.open) {
-                    conn.send({ type: 'build', x: point.x, z: point.z, color: myColor });
+                    conn.send({ x: pt.x, z: pt.z });
                 }
             }
         });
 
-        // --- 4. RÉSEAU MULTIJOUEUR (PEERJS) ---
+        // --- 5. RÉSSEAU MULTIJOUEUR PEERJS ---
         const peer = new Peer();
         let conn = null;
 
@@ -190,44 +227,36 @@
             document.getElementById('my-id').textContent = id;
         });
 
-        // Quand quelqu'un se connecte à notre monde
         peer.on('connection', (c) => {
             conn = c;
-            document.getElementById('status').textContent = "Statut : Un ami a rejoint ! 🚀";
-            setupNetwork();
+            document.getElementById('status').textContent = "Connecté avec un joueur ! 🎮";
+            setupConn();
         });
 
-        // Quand on rejoint le monde de quelqu'un
         function connectToPeer() {
             const targetId = document.getElementById('peer-id').value.trim();
             if (!targetId) return;
-
             conn = peer.connect(targetId);
-            document.getElementById('status').textContent = "Statut : Connexion...";
-            setupNetwork();
+            setupConn();
         }
 
-        function setupNetwork() {
+        function setupConn() {
             conn.on('open', () => {
-                document.getElementById('status').textContent = "Statut : Connectés ensemble ! 🌐";
+                document.getElementById('status').textContent = "Connecté avec un joueur ! 🎮";
             });
-
-            // Recevoir les maisons posées par l'autre joueur
             conn.on('data', (data) => {
-                if (data.type === 'build') {
-                    placeHouse(data.x, data.z, data.color);
-                }
+                placeHouse(data.x, data.z);
             });
         }
 
-        // Ajuster la taille en cas de redimensionnement de l'écran
+        // Redimensionnement de la fenêtre
         window.addEventListener('resize', () => {
             camera.aspect = window.innerWidth / window.innerHeight;
             camera.updateProjectionMatrix();
             renderer.setSize(window.innerWidth, window.innerHeight);
         });
 
-        // Boucle de rendu 3D
+        // Boucle de rendu
         function animate() {
             requestAnimationFrame(animate);
             controls.update();
