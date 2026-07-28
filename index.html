@@ -3,266 +3,320 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Monde 3D Pixel Art Multijoueur</title>
+    <title>Ma Maison Multijoueur</title>
     <style>
-        body { 
-            margin: 0; 
-            overflow: hidden; 
-            font-family: 'Courier New', Courier, monospace; 
-            background-color: #111;
+        body {
+            margin: 0;
+            overflow: hidden;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #2c3e50;
         }
-        #ui {
+
+        /* --- MENU DE DÉMARRAGE --- */
+        #start-menu {
+            position: absolute;
+            top: 0; left: 0; width: 100vw; height: 100vh;
+            background: linear-gradient(135deg, #74ebd5 0%, #9face6 100%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 100;
+        }
+
+        .menu-box {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 40px;
+            border-radius: 15px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            text-align: center;
+            width: 300px;
+        }
+
+        .menu-box h1 {
+            margin-top: 0;
+            color: #333;
+            font-size: 24px;
+        }
+
+        input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            box-sizing: border-box;
+            font-size: 16px;
+        }
+
+        button {
+            width: 100%;
+            padding: 12px;
+            margin: 5px 0;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+
+        .btn-host { background-color: #ff7675; color: white; }
+        .btn-host:hover { background-color: #d63031; }
+        
+        .btn-join { background-color: #0984e3; color: white; }
+        .btn-join:hover { background-color: #74b9ff; }
+
+        .divider {
+            margin: 15px 0;
+            font-size: 12px;
+            color: #888;
+            text-transform: uppercase;
+        }
+
+        /* --- UI DU JEU (Cachée au début) --- */
+        #game-ui {
+            display: none;
             position: absolute;
             top: 15px;
             left: 15px;
-            background: rgba(0, 0, 0, 0.85);
-            color: #00ffcc;
+            background: rgba(255, 255, 255, 0.9);
             padding: 15px;
-            border: 2px solid #00ffcc;
-            border-radius: 6px;
+            border-radius: 10px;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.1);
             z-index: 10;
-            max-width: 320px;
-            box-shadow: 0 0 12px rgba(0, 255, 204, 0.4);
         }
-        input, button { 
-            padding: 8px; 
-            margin: 5px 0; 
-            border-radius: 4px; 
-            border: 1px solid #00ffcc; 
-            width: 100%;
-            box-sizing: border-box;
-            background: #181818;
-            color: #fff;
-            font-family: inherit;
-        }
-        button { 
-            background: #008855; 
-            cursor: pointer; 
-            font-weight: bold; 
-        }
-        button:hover { 
-            background: #00aa66; 
-        }
-        .id-text { 
-            font-weight: bold; 
-            color: #ffcc00; 
-            background: #222;
-            padding: 2px 6px;
-        }
-        .controls {
-            font-size: 0.8em;
-            color: #aaa;
-            margin-top: 10px;
-            line-height: 1.4;
+
+        .id-badge {
+            background: #ffeaa7;
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+            font-weight: bold;
+            color: #d63031;
         }
     </style>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
     <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 </head>
 <body>
 
-    <div id="ui">
-        <h3 style="margin-top:0; text-align:center;">👾 Pixel World 3D</h3>
-        <p>Ton ID : <span id="my-id" class="id-text">...</span></p>
-        
-        <input type="text" id="peer-id" placeholder="ID de l'autre joueur">
-        <button onclick="connectToPeer()">Rejoindre</button>
-
-        <p id="status" style="color: #ffaa00;">Mode : Solo</p>
-
-        <div class="controls">
-            🖱️ <b>Clic droit sur la grille :</b> Poser un bâtiment pixel<br>
-            🔄 <b>Clic gauche + glisser :</b> Tourner la caméra<br>
-            🔍 <b>Molette :</b> Zoomer
+    <div id="start-menu">
+        <div class="menu-box">
+            <h1>🏠 Ma Maison Virtuelle</h1>
+            <p style="color: #666; font-size: 14px;">Style Habbo / Animal Crossing</p>
+            
+            <button class="btn-host" onclick="hostGame()">Créer ma maison (Hôte)</button>
+            
+            <div class="divider">- ou -</div>
+            
+            <input type="text" id="join-id" placeholder="ID de la maison d'un ami">
+            <button class="btn-join" onclick="joinGame()">Rejoindre</button>
+            
+            <p id="menu-status" style="color: #d63031; font-weight: bold; margin-top: 15px;"></p>
         </div>
     </div>
 
+    <div id="game-ui">
+        <h3 style="margin: 0 0 10px 0;">🎮 En Jeu</h3>
+        <p>Ton ID : <span id="my-id" class="id-badge">Génération...</span></p>
+        <p id="game-status" style="font-weight: bold; color: #0984e3;">Seul dans la maison.</p>
+        <p style="font-size: 12px; color: #555;">Déplacement : Flèches ou ZQSD</p>
+    </div>
+
     <script>
-        // --- 1. GÉNÉRATION DES TEXTURES EN PIXEL ART (16x16) ---
-        function createPixelTexture(type) {
-            const canvas = document.createElement('canvas');
-            canvas.width = 16;
-            canvas.height = 16;
-            const ctx = canvas.getContext('2d');
+        // ==========================================
+        // 1. CONFIGURATION DU RÉSEAU (PEERJS)
+        // ==========================================
+        const peer = new Peer();
+        let conn = null;
+        let isHost = false;
 
-            if (type === 'grass') {
-                // Fond vert herbe
-                ctx.fillStyle = '#4a8505';
-                ctx.fillRect(0, 0, 16, 16);
-                // Pixels de variation d'herbe
-                const colors = ['#3a6603', '#5ca307', '#2d5002', '#6cb80a'];
-                for (let i = 0; i < 45; i++) {
-                    ctx.fillStyle = colors[Math.floor(Math.random() * colors.length)];
-                    ctx.fillRect(Math.floor(Math.random() * 16), Math.floor(Math.random() * 16), 1, 1);
-                }
-            } else if (type === 'wall') {
-                // Texture Brique
-                ctx.fillStyle = '#b23b23';
-                ctx.fillRect(0, 0, 16, 16);
-                ctx.fillStyle = '#6e1d1d';
-                // Joints de briques
-                for (let y = 0; y < 16; y += 4) ctx.fillRect(0, y, 16, 1);
-                ctx.fillRect(8, 0, 1, 4);
-                ctx.fillRect(0, 4, 1, 4);
-                ctx.fillRect(8, 8, 1, 4);
-                ctx.fillRect(4, 12, 1, 4);
-            } else if (type === 'roof') {
-                // Texture Toit Pixel
-                ctx.fillStyle = '#334155';
-                ctx.fillRect(0, 0, 16, 16);
-                ctx.fillStyle = '#1e293b';
-                for (let y = 0; y < 16; y += 2) ctx.fillRect(0, y, 16, 1);
-            }
+        const menuStatus = document.getElementById('menu-status');
+        const gameStatus = document.getElementById('game-status');
+        const myIdDisplay = document.getElementById('my-id');
 
-            const texture = new THREE.CanvasTexture(canvas);
-            // Empêche le lissage flou pour garder des pixels nets
-            texture.magFilter = THREE.NearestFilter;
-            texture.minFilter = THREE.NearestFilter;
-            return texture;
+        peer.on('open', (id) => {
+            myIdDisplay.textContent = id;
+        });
+
+        // Quand quelqu'un rejoint NOTRE maison
+        peer.on('connection', (c) => {
+            conn = c;
+            gameStatus.textContent = "Un ami est entré chez toi !";
+            setupNetwork();
+        });
+
+        function hostGame() {
+            isHost = true;
+            startGame();
         }
 
-        // Création des textures
-        const grassTexture = createPixelTexture('grass');
-        grassTexture.wrapS = THREE.RepeatWrapping;
-        grassTexture.wrapT = THREE.RepeatWrapping;
-        grassTexture.repeat.set(20, 20); // Répéter la texture pixel sur la grille
+        function joinGame() {
+            const targetId = document.getElementById('join-id').value.trim();
+            if (!targetId) {
+                menuStatus.textContent = "Entre un ID valide !";
+                return;
+            }
+            menuStatus.textContent = "Connexion...";
+            conn = peer.connect(targetId);
+            setupNetwork();
+            startGame();
+        }
 
-        const wallTexture = createPixelTexture('wall');
-        const roofTexture = createPixelTexture('roof');
+        function setupNetwork() {
+            conn.on('open', () => {
+                gameStatus.textContent = "Connecté à la maison de l'ami !";
+            });
 
-        // --- 2. INITIALISATION DE LA SCÈNE 3D ---
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x111625);
+            // Recevoir la position de l'autre joueur
+            conn.on('data', (data) => {
+                if (data.type === 'move' && otherPlayer) {
+                    otherPlayer.position.x = data.x;
+                    otherPlayer.position.z = data.z;
+                }
+            });
+        }
 
-        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 1000);
-        camera.position.set(15, 20, 25);
+        function startGame() {
+            document.getElementById('start-menu').style.display = 'none';
+            document.getElementById('game-ui').style.display = 'block';
+            init3D();
+        }
 
-        const renderer = new THREE.WebGLRenderer({ antialias: false }); // Antialias désactivé pour le style pixel
-        renderer.setSize(window.innerWidth, window.innerHeight);
-        document.body.appendChild(renderer.domElement);
 
-        const controls = new THREE.OrbitControls(camera, renderer.domElement);
-        controls.target.set(0, 0, 0);
+        // ==========================================
+        // 2. MOTEUR 3D (THREE.JS)
+        // ==========================================
+        let scene, camera, renderer;
+        let myPlayer, otherPlayer;
+        
+        // Contrôles clavier
+        const keys = { w: false, a: false, s: false, d: false, ArrowUp: false, ArrowLeft: false, ArrowDown: false, ArrowRight: false };
+        const speed = 0.1;
 
-        // Lumières
-        const ambientLight = new THREE.AmbientLight(0xffffff, 0.8);
-        scene.add(ambientLight);
+        function init3D() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x1a252c); // Ciel de nuit
 
-        const dirLight = new THREE.DirectionalLight(0xffffff, 0.4);
-        dirLight.position.set(20, 40, 20);
-        scene.add(dirLight);
+            // Caméra Isométrique (façon Habbo)
+            const aspect = window.innerWidth / window.innerHeight;
+            const d = 10;
+            camera = new THREE.OrthographicCamera(-d * aspect, d * aspect, d, -d, 1, 1000);
+            camera.position.set(20, 20, 20); // Vue de 3/4 haut
+            camera.lookAt(0, 0, 0);
 
-        // Sol avec texture pixel d'herbe
-        const floorGeo = new THREE.PlaneGeometry(40, 40);
-        const floorMat = new THREE.MeshLambertMaterial({ map: grassTexture });
-        const floor = new THREE.Mesh(floorGeo, floorMat);
-        floor.rotation.x = -Math.PI / 2;
-        scene.add(floor);
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            document.body.appendChild(renderer.domElement);
 
-        // Grille fluo style rétro
-        const grid = new THREE.GridHelper(40, 20, 0x00ffcc, 0x114433);
-        grid.position.y = 0.01;
-        scene.add(grid);
+            // Lumières
+            const ambient = new THREE.AmbientLight(0xffffff, 0.6);
+            scene.add(ambient);
+            const dirLight = new THREE.DirectionalLight(0xffffff, 0.5);
+            dirLight.position.set(10, 20, 10);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
 
-        // --- 3. CONSTRUCTIONS PIXEL ART ---
-        function createPixelHouse() {
+            // --- CRÉATION DE LA CHAMBRE ---
+            const roomGroup = new THREE.Group();
+            
+            // Sol (Plancher en bois)
+            const floorGeo = new THREE.BoxGeometry(12, 0.5, 12);
+            const floorMat = new THREE.MeshLambertMaterial({ color: 0xcd853f });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.position.y = -0.25;
+            floor.receiveShadow = true;
+            roomGroup.add(floor);
+
+            // Mur Gauche
+            const wallLeftGeo = new THREE.BoxGeometry(0.5, 6, 12);
+            const wallMat = new THREE.MeshLambertMaterial({ color: 0xecf0f1 });
+            const wallLeft = new THREE.Mesh(wallLeftGeo, wallMat);
+            wallLeft.position.set(-6.25, 3, 0);
+            wallLeft.receiveShadow = true;
+            roomGroup.add(wallLeft);
+
+            // Mur Arrière
+            const wallBackGeo = new THREE.BoxGeometry(12, 6, 0.5);
+            const wallBack = new THREE.Mesh(wallBackGeo, wallMat);
+            wallBack.position.set(0, 3, -6.25);
+            wallBack.receiveShadow = true;
+            roomGroup.add(wallBack);
+
+            // Tapis (Rouge)
+            const rugGeo = new THREE.PlaneGeometry(6, 6);
+            const rugMat = new THREE.MeshLambertMaterial({ color: 0xe74c3c });
+            const rug = new THREE.Mesh(rugGeo, rugMat);
+            rug.rotation.x = -Math.PI / 2;
+            rug.position.set(0, 0.01, 0);
+            roomGroup.add(rug);
+
+            // Lit (Simple assemblage de blocs)
+            const bedMatressGeo = new THREE.BoxGeometry(3, 1, 5);
+            const bedMatressMat = new THREE.MeshLambertMaterial({ color: 0x3498db });
+            const bed = new THREE.Mesh(bedMatressGeo, bedMatressMat);
+            bed.position.set(-3, 0.5, -3);
+            bed.castShadow = true;
+            roomGroup.add(bed);
+
+            const pillowGeo = new THREE.BoxGeometry(2, 0.5, 1);
+            const pillowMat = new THREE.MeshLambertMaterial({ color: 0xffffff });
+            const pillow = new THREE.Mesh(pillowGeo, pillowMat);
+            pillow.position.set(-3, 1.25, -4.5);
+            roomGroup.add(pillow);
+
+            scene.add(roomGroup);
+
+            // --- CRÉATION DES JOUEURS ---
+            // Mon Joueur (Bleu)
+            myPlayer = createAvatar(0x0984e3);
+            scene.add(myPlayer);
+
+            // Joueur adverse (Rouge)
+            otherPlayer = createAvatar(0xd63031);
+            otherPlayer.position.set(2, 0, 2); // Le cacher un peu au début ou le placer ailleurs
+            scene.add(otherPlayer);
+
+            // Écouteurs clavier
+            window.addEventListener('keydown', (e) => keys[e.key] = true);
+            window.addEventListener('keyup', (e) => keys[e.key] = false);
+            window.addEventListener('resize', onWindowResize);
+
+            animate();
+        }
+
+        // Fonction pour créer un petit bonhomme (Avatar)
+        function createAvatar(colorHex) {
             const group = new THREE.Group();
-
-            // Corps du bâtiment en brique pixel
-            const bodyGeo = new THREE.BoxGeometry(1.8, 1.8, 1.8);
-            const bodyMat = new THREE.MeshLambertMaterial({ map: wallTexture });
+            
+            // Corps
+            const bodyGeo = new THREE.CylinderGeometry(0.5, 0.5, 1.5, 16);
+            const bodyMat = new THREE.MeshLambertMaterial({ color: colorHex });
             const body = new THREE.Mesh(bodyGeo, bodyMat);
-            body.position.y = 0.9;
+            body.position.y = 0.75;
+            body.castShadow = true;
             group.add(body);
 
-            // Toit en tuiles pixel
-            const roofGeo = new THREE.ConeGeometry(1.5, 1.2, 4);
-            const roofMat = new THREE.MeshLambertMaterial({ map: roofTexture });
-            const roof = new THREE.Mesh(roofGeo, roofMat);
-            roof.position.y = 2.4;
-            roof.rotation.y = Math.PI / 4;
-            group.add(roof);
+            // Tête
+            const headGeo = new THREE.SphereGeometry(0.6, 16, 16);
+            const headMat = new THREE.MeshLambertMaterial({ color: 0xffeaa7 }); // Couleur peau
+            const head = new THREE.Mesh(headGeo, headMat);
+            head.position.y = 2.1;
+            head.castShadow = true;
+            group.add(head);
 
             return group;
         }
 
-        function placeHouse(x, z) {
-            const house = createPixelHouse();
-            house.position.x = Math.floor(x) + 0.5;
-            house.position.z = Math.floor(z) + 0.5;
-            scene.add(house);
-        }
-
-        // --- 4. INTERACTION AU CLIC ---
-        const raycaster = new THREE.Raycaster();
-        const mouse = new THREE.Vector2();
-
-        window.addEventListener('contextmenu', (e) => e.preventDefault());
-
-        window.addEventListener('pointerdown', (e) => {
-            if (e.button !== 2) return; // Uniquement au clic droit
-
-            mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
-
-            raycaster.setFromCamera(mouse, camera);
-            const intersects = raycaster.intersectObject(floor);
-
-            if (intersects.length > 0) {
-                const pt = intersects[0].point;
-                placeHouse(pt.x, pt.z);
-
-                if (conn && conn.open) {
-                    conn.send({ x: pt.x, z: pt.z });
-                }
-            }
-        });
-
-        // --- 5. RÉSSEAU MULTIJOUEUR PEERJS ---
-        const peer = new Peer();
-        let conn = null;
-
-        peer.on('open', (id) => {
-            document.getElementById('my-id').textContent = id;
-        });
-
-        peer.on('connection', (c) => {
-            conn = c;
-            document.getElementById('status').textContent = "Connecté avec un joueur ! 🎮";
-            setupConn();
-        });
-
-        function connectToPeer() {
-            const targetId = document.getElementById('peer-id').value.trim();
-            if (!targetId) return;
-            conn = peer.connect(targetId);
-            setupConn();
-        }
-
-        function setupConn() {
-            conn.on('open', () => {
-                document.getElementById('status').textContent = "Connecté avec un joueur ! 🎮";
-            });
-            conn.on('data', (data) => {
-                placeHouse(data.x, data.z);
-            });
-        }
-
-        // Redimensionnement de la fenêtre
-        window.addEventListener('resize', () => {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-        });
-
-        // Boucle de rendu
+        // --- 3. BOUCLE DE JEU ET DÉPLACEMENTS ---
         function animate() {
             requestAnimationFrame(animate);
-            controls.update();
-            renderer.render(scene, camera);
-        }
-        animate();
-    </script>
-</body>
-</html>
+
+            let moved = false;
+
+            // Logique de déplacement (Supporte ZQSD et Flèches)
+            if (keys['ArrowUp'] || keys['w'] || keys['z']) { myPlayer.position.z -= speed; moved = true; }
+            if (keys['ArrowDown'] || keys['s']) { myPlayer.position.z += speed; moved = true; }
+            if (keys['ArrowLeft'] || keys['a'] || keys['q']) { myPlayer.position.x -=
